@@ -1,0 +1,35 @@
+name: Build Little Note for macOS
+on:
+  push:
+    branches: [build/pr4-macos-a516b10]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a516b108ffb5a3b148cd6bc74578869b921886f2
+          persist-credentials: false
+      - name: Build the macOS app for Apple silicon
+        run: |
+          if [[ -d /Applications/Xcode_26.5.app ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer
+          fi
+          xcodebuild -version
+          xcodebuild -workspace 'Little Note.xcworkspace' -scheme 'Little Note macOS' \
+            -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/build" -onlyUsePackageVersionsFromResolvedFile \
+            ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS= build
+          app="$RUNNER_TEMP/build/Build/Products/Release/Little Note.app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Little-Note.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Little-Note-PR4-arm64
+          path: ${{ runner.temp }}/Little-Note.zip
+          retention-days: 1
+          if-no-files-found: error
